@@ -63,7 +63,7 @@
      para o servidor), o tema e o projecto. Quando o token expira, a app volta aqui (?ir=) e recebe outro. */
   function temaActual() { return B.temaValido(document.documentElement.getAttribute('data-theme')) || 'dark'; }
   function infoApp(id) { return APPS_INFO.filter(function (a) { return a.app === id; })[0] || null; }
-  function baseApp(a) { return (a.app === 'veredicto' && cfg.veredictoUrl) || (a.app === 'taskboards' && cfg.taskboardsUrl) || a.url; }
+  function baseApp(a) { return (a.app === 'veredicto' && cfg.veredictoUrl) || (a.app === 'taskboards' && cfg.taskboardsUrl) || (a.app === 'roadmaps' && cfg.roadmapsUrl) || a.url; }
 
   function irParaApp(id, projecto) {
     var a = infoApp(id), meta = B.appPorId(id);
