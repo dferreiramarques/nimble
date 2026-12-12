@@ -27,7 +27,7 @@
   var APPS = [
     { id: 'diagramico', nome: 'Diagramico', etapa: '1 · Idear', cor: 'indigo', monco: false },
     { id: 'roadmaps', nome: 'Roadmaps', etapa: '2 · Priorizar', cor: 'emerald', monco: false },
-    { id: 'taskboards', nome: 'Taskboards', etapa: '3 · Construir', cor: 'rose', monco: false },
+    { id: 'taskboards', nome: 'Taskboards', etapa: '3 · Construir', cor: 'rose', monco: true },
     { id: 'veredicto', nome: 'Veredicto', etapa: '4 · Validar', cor: 'amber', monco: true }
   ];
 

@@ -63,7 +63,7 @@
      para o servidor), o tema e o projecto. Quando o token expira, a app volta aqui (?ir=) e recebe outro. */
   function temaActual() { return B.temaValido(document.documentElement.getAttribute('data-theme')) || 'dark'; }
   function infoApp(id) { return APPS_INFO.filter(function (a) { return a.app === id; })[0] || null; }
-  function baseApp(a) { return a.app === 'veredicto' ? (cfg.veredictoUrl || a.url) : a.url; }
+  function baseApp(a) { return (a.app === 'veredicto' && cfg.veredictoUrl) || (a.app === 'taskboards' && cfg.taskboardsUrl) || a.url; }
 
   function irParaApp(id, projecto) {
     var a = infoApp(id), meta = B.appPorId(id);
@@ -409,8 +409,9 @@
   function vistaApps() {
     var p = st.p;
     var cartoes = APPS_INFO.map(function (a) {
-      // modo monco: só o Veredicto nesta fatia; o URL vem do /config.js
-      var noProjecto = a.app === 'veredicto' ? M.urlApp(cfg.veredictoUrl || a.url, p.id) : null;
+      // modo monco: as apps com `monco: true` na barra (Taskboards, Veredicto); o URL vem do /config.js
+      var meta = B.appPorId(a.app);
+      var noProjecto = meta && meta.monco ? M.urlApp(baseApp(a), p.id) : null;
       return el('div', { class: 'card app' }, [
         el('div', { class: 'card__tags' }, [el('span', { class: 'tag tag--neutra', text: a.etapa })]),
         el('h2', { class: 'card__title', text: a.nome }),
