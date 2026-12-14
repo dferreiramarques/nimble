@@ -213,7 +213,7 @@ function semear() {
   );
   const dados = {
     casca: { canvas: { nome: pr.nome }, equipa: [] },
-    roadmaps: { app: 'roadmaps', version: 1, current: null, roadmaps: [] },
+    roadmaps: { app: 'roadmaps', version: 1, current: 'rmp_semente', roadmaps: [{ id: 'rmp_semente', name: pr.nome, now: [{ id: 'fea_semente01', title: 'Primeiro roadmap' }], next: [{ id: 'fea_semente02', title: 'Partilhar o roadmap' }], later: [], shipped: [], releases: [] }] },
     taskboards: { boards: [
       { id: 'inc_semente01', name: 'Incremento 1 — primeiro roadmap', createdAt: pr.criado_em, tipo: 'incremento', feature: null, objectivo: 'Primeiro roadmap em menos de 10 min', inicio: '2026-11-09', fim: '2026-11-20', cards: [] },
       { id: 'brd_ideias01', name: 'Ideias soltas', createdAt: pr.criado_em, tipo: 'idear', cards: [] }

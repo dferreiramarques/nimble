@@ -19,7 +19,7 @@ SUPABASE_URL=http://127.0.0.1:54399 SUPABASE_KEY=falsa PORT=5182 node server.js
 ```
 
 ## Estrutura (`app/`)
-- `server.js` lista fechada de ficheiros, CSP por página, `/config.js` (URL + chave publicável e URLs das apps monco — `VEREDICTO_URL`, `TASKBOARDS_URL`, `ROADMAPS_URL` —, por env)
+- `server.js` lista fechada de ficheiros, CSP por página, `/config.js` (URL + chave publicável e URLs das apps monco — `VEREDICTO_URL`, `TASKBOARDS_URL`, `ROADMAPS_URL`, `DIAGRAMICO_URL` —, por env)
 - `casca.html` · `casca.css` (tokens Aura, acento laranja) · `js/theme.js` (chave `monco-theme`, partilhada)
 - `js/supa.js` cliente mínimo Auth + REST (refresh automático, 401 → refresh e repete) · `js/casca-modelo.js` limpeza da fatia `casca`, avisos, completude, exportação · `js/casca.js` interface
 - `js/monco-barra.js` + `monco-barra.css` a barra de apps `[C] | [D][R][T][V]`: **cada app tem uma cópia** (ao mudar o original, copiar de novo). Todas as ligações passam pela Casca (`/app?ir=<app>&projecto=<id>&tema=<t>`): a Casca guarda a sessão completa e entrega a cada app só um **token de acesso** no `#hash` (`CascaModelo.urlComSessao`); a app volta à Casca quando ele está a expirar. As apps nunca têm o refresh_token. Para uma app ganhar modo monco: pôr `monco: true` em `monco-barra.js` (e copiar).
@@ -40,7 +40,7 @@ SUPABASE_URL=http://127.0.0.1:54399 SUPABASE_KEY=falsa PORT=5182 node server.js
 7. 375 px sem scroll horizontal. UI em PT-PT.
 
 ## Falta
-modo monco nas outras apps (Veredicto — fatia 2 —, Taskboards — fatia 3 — e Roadmaps — fatia 4 — já têm; Diagramico a seguir) · SMTP próprio no painel (Auth já configurada: URLs, hook @monco.io) · segredo `ANTHROPIC_API_KEY` na função `extrair-pitch` (opcional: sem ele, só quem guardar a sua chave usa a IA).
+SMTP próprio no painel (Auth já configurada: URLs, hook @monco.io) · segredo `ANTHROPIC_API_KEY` na função `extrair-pitch` (opcional: sem ele, só quem guardar a sua chave usa a IA).
 
 ## Estilo
 Responder ao director em português, conciso. Commit e push só quando pedido. Verificar UI no browser (preview) contra o Supabase falso.

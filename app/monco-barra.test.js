@@ -10,10 +10,10 @@ const server = require('./server.js');
 const ID = '11111111-2222-4333-8444-555555555555';
 const CASCA = 'https://nimble.monco.io';
 
-test('as apps seguem a sequência do método, cada uma com o seu ícone, e o Diagramico ainda não tem modo monco', () => {
+test('as apps seguem a sequência do método, cada uma com o seu ícone, e todas têm modo monco', () => {
   assert.deepEqual(B.APPS.map((a) => a.id), ['diagramico', 'roadmaps', 'taskboards', 'veredicto']);
   assert.deepEqual(B.APPS.map((a) => a.etapa), ['1 · Idear', '2 · Priorizar', '3 · Construir', '4 · Validar']);
-  assert.deepEqual(B.APPS.filter((a) => a.monco).map((a) => a.id), ['roadmaps', 'taskboards', 'veredicto']);
+  assert.deepEqual(B.APPS.filter((a) => a.monco).map((a) => a.id), ['diagramico', 'roadmaps', 'taskboards', 'veredicto']);
   for (const id of ['casca'].concat(B.APPS.map((a) => a.id))) {
     assert.ok(B.ICONES[id] && B.ICONES[id].formas.length > 0 && ['traco', 'cheio'].includes(B.ICONES[id].modo), 'ícone de ' + id);
   }
@@ -26,7 +26,7 @@ test('ligacao: sempre via Casca, com projecto e tema; nunca para uma app sem mod
   assert.equal(B.ligacao({ cascaUrl: CASCA }, 'casca', null), CASCA + '/app');
   assert.equal(B.ligacao(cfg, 'taskboards', 'light'), CASCA + '/app?ir=taskboards&projecto=' + ID + '&tema=light');
   assert.equal(B.ligacao(cfg, 'roadmaps', 'dark'), CASCA + '/app?ir=roadmaps&projecto=' + ID + '&tema=dark');
-  assert.equal(B.ligacao(cfg, 'diagramico', 'dark'), null, 'sem modo monco ainda');
+  assert.equal(B.ligacao(cfg, 'diagramico', 'dark'), CASCA + '/app?ir=diagramico&projecto=' + ID + '&tema=dark');
   assert.equal(B.ligacao({ cascaUrl: CASCA }, 'veredicto', 'dark'), null, 'sem projecto não há app');
   assert.equal(B.ligacao(cfg, 'desconhecida', 'dark'), null);
   assert.ok(!/tema=/.test(B.ligacao(cfg, 'veredicto', 'azul')));
