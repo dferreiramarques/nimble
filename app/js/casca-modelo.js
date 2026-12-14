@@ -100,6 +100,67 @@
     return Math.round(100 * cheios / campos.length);
   }
 
+  /* ── IA: extrair do pitch (edge function `extrair-pitch`) ─────────────────
+     A Casca envia só o pitch; a resposta volta limpa outra vez aqui; nada entra na canvas sem o humano aceitar. */
+  var CAMPOS_IA = ['tipo', 'northStar', 'taxonomia', 'temas', 'spikes', 'outcomes', 'papeis'];
+
+  function entradaPitch(canvas) {
+    var c = limparCanvas(canvas);
+    return { nome: c.nome, tagline: c.tagline, pitch: c.pitch };
+  }
+  function temPitch(canvas) {
+    var e = entradaPitch(canvas);
+    return !!e.tagline || PITCH.some(function (k) { return !!e.pitch[k]; });
+  }
+
+  function limparProposta(p) {
+    p = p && typeof p === 'object' ? p : {};
+    var out = { tipo: IDS_TIPO.indexOf(p.tipo) >= 0 ? p.tipo : null, northStar: txt(p.northStar, LIM.texto), papeis: [] };
+    LISTAS.forEach(function (k) { out[k] = Array.isArray(p[k]) ? linhas(p[k]).slice(0, 12) : []; });
+    var vistos = {};
+    (Array.isArray(p.papeis) ? p.papeis : []).forEach(function (x) {
+      var papel = umaLinha(x && x.papel, LIM.papel), k = papel.toLowerCase();
+      if (!papel || vistos[k] || out.papeis.length >= LIM.papeis) return;
+      vistos[k] = true;
+      out.papeis.push({ papel: papel, responsabilidades: umaLinha(x.responsabilidades, 200) });
+    });
+    return out;
+  }
+
+  /* campos da proposta que ainda trazem alguma coisa */
+  function camposPropostos(prop) {
+    return CAMPOS_IA.filter(function (k) { var v = prop[k]; return Array.isArray(v) ? v.length > 0 : !!v; });
+  }
+
+  /* o que aceitar acrescentaria (listas: só o que é novo) — para a interface mostrar e saber se vale a pena */
+  function novosItens(actual, propostos) {
+    var tem = {};
+    linhas(actual).forEach(function (s) { tem[s.toLowerCase()] = true; });
+    return propostos.filter(function (s) { return !tem[s.toLowerCase()]; });
+  }
+
+  /* aceita um campo: listas juntam-se (o humano já escrito fica), texto e tipo substituem, papéis entram na equipa
+     como pessoas por atribuir. Marca a canvas com a hora da extracção. Altera `casca` (o rascunho) e tira o campo
+     da proposta. Devolve true se mudou alguma coisa. */
+  function aceitarCampo(casca, prop, campo, agora) {
+    var c = casca.canvas, mudou = false;
+    if (campo === 'tipo' && prop.tipo) { mudou = c.tipo !== prop.tipo; c.tipo = prop.tipo; }
+    else if (campo === 'northStar' && prop.northStar) { mudou = txt(c.northStar, LIM.texto) !== prop.northStar; c.northStar = prop.northStar; }
+    else if (LISTAS.indexOf(campo) >= 0) {
+      var novos = novosItens(c[campo], prop[campo] || []);
+      if (novos.length) { c[campo] = linhas(c[campo]).concat(novos).slice(0, LIM.itens); mudou = true; }
+    } else if (campo === 'papeis') {
+      (prop.papeis || []).forEach(function (r) {
+        if (casca.equipa.length >= LIM.pessoas) return;
+        casca.equipa.push({ id: novoId('mem'), nome: r.papel + ' (por atribuir)', conta: null, papeis: [{ papel: r.papel, alocacao: 0 }] });
+        mudou = true;
+      });
+    }
+    delete prop[campo];
+    if (mudou) c.extraidoPorIA = Math.floor(Number(agora) || Date.now());
+    return mudou;
+  }
+
   function exportarProjecto(projecto, fatias) {
     var f = {};
     APPS.forEach(function (app) { if (fatias[app]) f[app] = fatias[app].dados; });
@@ -134,7 +195,8 @@
   }
 
   var api = {
-    TIPOS: TIPOS, PITCH: PITCH, LISTAS: LISTAS, APPS: APPS, LIM: LIM,
+    TIPOS: TIPOS, PITCH: PITCH, LISTAS: LISTAS, APPS: APPS, LIM: LIM, CAMPOS_IA: CAMPOS_IA,
+    entradaPitch: entradaPitch, temPitch: temPitch, limparProposta: limparProposta, camposPropostos: camposPropostos, novosItens: novosItens, aceitarCampo: aceitarCampo,
     linhas: linhas, limparCanvas: limparCanvas, limparCasca: limparCasca, limparPessoa: limparPessoa,
     alocacaoTotal: alocacaoTotal, avisos: avisos, completude: completude, exportarProjecto: exportarProjecto, slug: slug, novoId: novoId, urlApp: urlApp, urlComSessao: urlComSessao
   };

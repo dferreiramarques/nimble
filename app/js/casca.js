@@ -204,6 +204,14 @@
       lista.forEach(function (a) { notas.appendChild(el('li', { text: a })); });
       notas.hidden = !lista.length;
     }
+    var ia = $('btn-ia');
+    if (ia && !p.aExtrair) {
+      var temPitch = M.temPitch(p.draft.canvas);
+      ia.disabled = !temPitch;
+      var est = $('ia-estado');
+      if (est && !temPitch) est.textContent = 'Escreve primeiro a tagline ou o pitch.';
+      else if (est && est.textContent.indexOf('Escreve') === 0) est.textContent = '';
+    }
     var m = $('medidor'); if (m) { var c = M.completude(M.limparCanvas(p.draft.canvas)); m.firstChild.style.width = c + '%'; m.setAttribute('aria-valuenow', String(c)); m.title = 'canvas ' + c + '% preenchida'; }
   }
 
@@ -288,8 +296,10 @@
     return el('div', { class: 'sheet' }, [
       el('div', { class: 'card span2' }, [
         el('h2', { text: 'Bootstrap canvas' }), medidor,
-        el('p', { class: 'form__hint', text: 'O pitch alimenta tudo o resto. Uma entrada por linha nas listas. A extracção automática por IA entra na próxima fatia.' })
+        el('p', { class: 'form__hint', text: 'O pitch alimenta tudo o resto. Uma entrada por linha nas listas. Escreve o pitch e a IA propõe a taxonomia, os temas, os spikes, os outcomes, a north star e os papéis — aceitas campo a campo.' }),
+        edita ? barraIa() : null
       ]),
+      st.p.proposta ? vistaProposta() : null,
       el('div', { class: 'card' }, [
         el('h2', { text: 'Identidade' }),
         campo('Nome', entrada(c, 'nome', { maxlength: '80' })),
@@ -323,6 +333,121 @@
         campo('Spikes / research topics', entrada(c, 'spikes', { rows: '4' }, true)),
         campo('Arquitectura', entrada(c.escolhas, 'arquitectura', { maxlength: '140', placeholder: 'ex.: vanilla PWA sem build' })),
         campo('Design system', entrada(c.escolhas, 'designSystem', { maxlength: '140', placeholder: 'ex.: Pico.css' }))
+      ])
+    ]);
+  }
+
+  /* ── IA: extrair do pitch ─────────────────────────────────────────────────
+     A edge function `extrair-pitch` só propõe; a proposta fica em st.p.proposta até ser aceite ou descartada,
+     e o que for aceite entra no rascunho (por gravar), como qualquer edição. */
+  function barraIa() {
+    var p = st.p;
+    if (st.chaveIa === undefined) {
+      st.chaveIa = null;
+      S.tenhoChaveIa().then(function (t) { st.chaveIa = t === true; if (st.p && st.p.tab === 'canvas') renderProjecto(); }, function () { st.chaveIa = undefined; });
+    }
+    var botao = el('button', { id: 'btn-ia', class: 'btn btn--primary btn--sm', type: 'button', disabled: p.aExtrair || !M.temPitch(p.draft.canvas),
+      text: p.aExtrair ? 'A extrair…' : (p.proposta ? 'Extrair de novo' : 'Extrair com IA'), onclick: extrair });
+    var estado = p.aExtrair ? 'A IA está a ler o pitch (até um minuto).'
+      : !M.temPitch(p.draft.canvas) ? 'Escreve primeiro a tagline ou o pitch.'
+      : st.chaveIa === true ? 'Usa a tua chave de IA.' : st.chaveIa === false ? 'Usa a chave do monco, se houver; podes guardar a tua.' : '';
+    return el('div', { class: 'ia' }, [
+      el('div', { class: 'ia__acts' }, [botao, el('span', { class: 'state', id: 'ia-estado', text: estado })]),
+      chaveIa()
+    ]);
+  }
+
+  function chaveIa() {
+    var input = el('input', { class: 'input', type: 'password', autocomplete: 'off', spellcheck: 'false', placeholder: st.chaveIa ? 'nova chave (substitui a guardada)' : 'sk-ant-…', 'aria-label': 'Chave da API do Claude' });
+    var guardar = el('button', { class: 'btn btn--sm', type: 'submit', text: 'Guardar' });
+    var form = el('form', { class: 'newp ia__key' }, [input, guardar]);
+    form.addEventListener('submit', function (ev) {
+      ev.preventDefault();
+      var v = input.value.trim();
+      if (v.length < 20 || v.length > 400) return avisar('a chave parece inválida');
+      guardar.disabled = true;
+      S.guardarChaveIa(v).then(function () { input.value = ''; st.chaveIa = true; avisar('chave de IA guardada'); renderProjecto(); }, falhou)
+        .then(function () { guardar.disabled = false; });
+    });
+    return el('details', { class: 'ia__det' }, [
+      el('summary', { text: 'Chave de IA' + (st.chaveIa ? ' · guardada' : '') }),
+      el('p', { class: 'form__hint', text: 'A tua chave da API do Claude (Anthropic). Fica cifrada no cofre da base de dados e só a função de extracção a lê — nem tu a voltas a ver. Sem chave tua, usa-se a do monco, se estiver configurada.' }),
+      form,
+      st.chaveIa ? el('div', null, [el('button', { class: 'btn btn--danger btn--sm', type: 'button', text: 'Apagar a minha chave', onclick: function () {
+        if (!window.confirm('Apagar a tua chave de IA?')) return;
+        S.apagarChaveIa().then(function () { st.chaveIa = false; avisar('chave de IA apagada'); renderProjecto(); }, falhou);
+      } })]) : null
+    ]);
+  }
+
+  function extrair() {
+    var p = st.p;
+    if (p.aExtrair || !M.temPitch(p.draft.canvas)) return;
+    p.aExtrair = true;
+    renderProjecto();
+    S.extrairPitch(p.id, M.entradaPitch(p.draft.canvas)).then(function (r) {
+      var prop = M.limparProposta(r && r.proposta);
+      if (!M.camposPropostos(prop).length) { p.proposta = null; avisar('a IA não propôs nada'); return; }
+      p.proposta = prop;
+    }, function (e) {
+      if (e && e.status === 401) return falhou(e);
+      avisar(e && e.message ? e.message : 'a extracção falhou');
+    }).then(function () {
+      p.aExtrair = false;
+      if (st.p === p && p.tab === 'canvas') renderProjecto();
+    });
+  }
+
+  function aceitar(campos) {
+    var p = st.p, mudou = false;
+    campos.forEach(function (k) { if (M.aceitarCampo(p.draft, p.proposta, k, Date.now())) mudou = true; });
+    if (!M.camposPropostos(p.proposta).length) p.proposta = null;
+    if (mudou) p.dirty = true;
+    renderProjecto();
+  }
+
+  function vistaProposta() {
+    var p = st.p, prop = p.proposta, c = p.draft.canvas;
+    var NOMES = { tipo: 'Tipo de projecto', northStar: 'North star', taxonomia: 'Taxonomia', temas: 'Temas de desenvolvimento', spikes: 'Spikes / research topics', outcomes: 'Expected outcomes', papeis: 'Papéis na equipa' };
+    function nomeTipo(id) { var t = M.TIPOS.filter(function (x) { return x.id === id; })[0]; return t ? t.nome : '—'; }
+    var linhas = M.camposPropostos(prop).map(function (k) {
+      var corpo, rotulo, inutil = false;
+      if (k === 'tipo') {
+        inutil = c.tipo === prop.tipo;
+        corpo = el('p', { text: nomeTipo(prop.tipo) + (c.tipo && !inutil ? ' (agora: ' + nomeTipo(c.tipo) + ')' : '') });
+        rotulo = inutil ? 'Já está' : 'Usar';
+      } else if (k === 'northStar') {
+        corpo = el('p', { text: prop.northStar });
+        rotulo = String(c.northStar || '').trim() ? 'Substituir' : 'Usar';
+      } else if (k === 'papeis') {
+        corpo = el('ul', { class: 'prop__list' }, prop.papeis.map(function (r) { return el('li', null, [el('b', { text: r.papel }), r.responsabilidades ? ' — ' + r.responsabilidades : null]); }));
+        rotulo = 'Juntar à equipa';
+      } else {
+        var novos = M.novosItens(c[k], prop[k]);
+        inutil = !novos.length;
+        corpo = el('ul', { class: 'prop__chips' }, prop[k].map(function (s) {
+          return el('li', { class: 'tag ' + (novos.indexOf(s) >= 0 ? 'tag--critica' : 'tag--neutra'), text: s });
+        }));
+        rotulo = inutil ? 'Já está tudo' : 'Juntar ' + novos.length + (novos.length === 1 ? ' novo' : ' novos');
+      }
+      return el('li', { class: 'prop' }, [
+        el('div', { class: 'prop__head' }, [
+          el('strong', { text: NOMES[k] }), el('span', { class: 'grow' }),
+          el('button', { class: 'btn btn--sm', type: 'button', disabled: inutil, text: rotulo, onclick: function () { aceitar([k]); } }),
+          el('button', { class: 'btn btn--text btn--sm', type: 'button', text: 'Ignorar', onclick: function () {
+            delete prop[k]; if (!M.camposPropostos(prop).length) p.proposta = null; renderProjecto();
+          } })
+        ]),
+        corpo
+      ]);
+    });
+    return el('div', { class: 'card span2 proposta', role: 'region', 'aria-label': 'Proposta da IA' }, [
+      el('h2', { text: 'Proposta da IA' }),
+      el('p', { class: 'form__hint', text: 'Nada entra na canvas sem aceitares. As listas juntam-se ao que já escreveste (a laranja, o que é novo); os papéis entram na equipa como pessoas por atribuir. Depois, Gravar.' }),
+      el('ul', { class: 'props' }, linhas),
+      el('div', { class: 'card__actions' }, [
+        el('button', { class: 'btn btn--primary btn--sm', type: 'button', text: 'Aceitar tudo', onclick: function () { aceitar(M.camposPropostos(prop)); } }),
+        el('button', { class: 'btn btn--text btn--sm', type: 'button', text: 'Descartar a proposta', onclick: function () { p.proposta = null; renderProjecto(); } })
       ])
     ]);
   }

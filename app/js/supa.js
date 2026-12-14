@@ -148,6 +148,11 @@
       },
       adicionarMembro: function (id, email, acesso) { return auth('POST', '/rest/v1/rpc/adicionar_membro', { p_projecto: id, p_email: email, p_acesso: acesso }); },
       mudarAcesso: function (id, conta, acesso) { return auth('PATCH', '/rest/v1/membros?projecto=eq.' + enc(id) + '&conta=eq.' + enc(conta), { acesso: acesso }, REP); },
+      /* IA: a chave de cada conta vive no Vault — daqui só se guarda, apaga, ou pergunta se existe */
+      tenhoChaveIa: function () { return auth('POST', '/rest/v1/rpc/tenho_chave_ia', {}); },
+      guardarChaveIa: function (chave) { return auth('POST', '/rest/v1/rpc/guardar_chave_ia', { p_chave: chave }); },
+      apagarChaveIa: function () { return auth('POST', '/rest/v1/rpc/apagar_chave_ia', {}); },
+      extrairPitch: function (id, entrada) { return auth('POST', '/functions/v1/extrair-pitch', { projecto: id, entrada: entrada }); },
       removerMembro: function (id, conta) { return auth('DELETE', '/rest/v1/membros?projecto=eq.' + enc(id) + '&conta=eq.' + enc(conta), undefined, REP); }
     };
   }

@@ -15,7 +15,31 @@ const ARGS = process.argv.slice(2);
 const PORTA = Number(ARGS.find((a) => /^\d+$/.test(a))) || 54399;
 const SEMENTE = ARGS.includes('--semente');
 const APPS = ['casca', 'roadmaps', 'taskboards', 'diagramico', 'veredicto'];
-const db = { users: {}, projectos: [], membros: [], fatias: [], perfis: {} };
+const path = require('path');
+const { pathToFileURL } = require('url');
+const SEM_CHAVE_MONCO = ARGS.includes('--sem-chave-monco');   // simula o monco sem ANTHROPIC_API_KEY
+const SERVICE = 'falsa-service';
+const db = { users: {}, projectos: [], membros: [], fatias: [], perfis: {}, chaves: {} };
+
+/* um Claude de mentira para a extracção: resposta fixa tirada das palavras do pitch; «RECUSA» no pitch → recusa */
+function claudeFalso() {
+  return { beta: { messages: { create: async (params) => {
+    await new Promise((ok) => setTimeout(ok, 700));
+    const texto = String(params.messages[0].content);
+    if (/RECUSA/.test(texto)) return { stop_reason: 'refusal', content: [] };
+    const palavras = [...new Set((texto.toLowerCase().match(/\p{L}{6,}/gu) || []).filter((w) => !['proposta', 'utilizadores', 'tagline', 'diferenciador', 'cronologia', 'alcance', 'projecto', 'esquema', 'arranque', 'segundo'].includes(w)))];
+    const json = {
+      tipo: 'pwa-mit',
+      northStar: 'Pôr ' + (palavras[0] || 'o produto') + ' nas mãos de quem precisa, sem atrito.',
+      taxonomia: palavras.slice(0, 5).concat(['onboarding']),
+      temas: ['Primeira experiência', 'Partilha', 'Desempenho offline'],
+      spikes: ['Sincronização offline', 'Pesquisa em texto livre'],
+      outcomes: ['Primeiro uso completo em menos de 2 min', '30% voltam na semana seguinte'],
+      papeis: [{ papel: 'PO', responsabilidades: 'Prioriza o roadmap e fala com utilizadores' }, { papel: 'dev', responsabilidades: 'Constrói a PWA' }, { papel: 'design', responsabilidades: 'Jornadas e interface' }]
+    };
+    return { stop_reason: 'end_turn', content: [{ type: 'text', text: JSON.stringify(json) }] };
+  } } } };
+}
 let ultimoLink = null;
 const links = {};   // email → redirect_to pedido no último link mágico dessa conta
 // CORS: só origens locais (a Casca e o Veredicto em dev, em qualquer porta)
@@ -91,7 +115,35 @@ http.createServer(async (req, res) => {
     return v ? enviar(res, 200, tokens(v)) : enviar(res, 400, { error_description: 'Invalid Refresh Token' });
   }
   if (p === '/auth/v1/logout') return enviar(res, 204);
+  // a função `extrair-pitch` lê a chave com a service role (aqui: «falsa-service»)
+  if (p === '/rest/v1/rpc/chave_ia_de') {
+    if (req.headers.authorization !== 'Bearer ' + SERVICE) return enviar(res, 403, { message: 'só a service role' });
+    return enviar(res, 200, db.chaves[corpo.p_conta] || null);
+  }
   if (!u) return enviar(res, 401, { message: 'JWT expired' });
+
+  // ── IA: chave da conta e a edge function (corre o nucleo.mjs verdadeiro, com um Claude de mentira) ──
+  if (p === '/rest/v1/rpc/tenho_chave_ia') return enviar(res, 200, !!db.chaves[u.id]);
+  if (p === '/rest/v1/rpc/guardar_chave_ia') {
+    if (!monco(u)) return enviar(res, 403, { code: '42501', message: 'só contas @monco.io' });
+    const k = String(corpo.p_chave || '');
+    if (k.length < 20 || k.length > 400) return enviar(res, 400, { code: '22023', message: 'chave inválida' });
+    db.chaves[u.id] = k;
+    return enviar(res, 200, { ok: true });
+  }
+  if (p === '/rest/v1/rpc/apagar_chave_ia') { delete db.chaves[u.id]; return enviar(res, 200, { ok: true }); }
+  if (p === '/functions/v1/extrair-pitch') {
+    const n = await import(pathToFileURL(path.join(__dirname, '../../supabase/functions/extrair-pitch/nucleo.mjs')).href);
+    const pedido = new Request('http://falso/functions/v1/extrair-pitch', { method: 'POST', headers: { authorization: req.headers.authorization || '', 'content-type': 'application/json' }, body: JSON.stringify(corpo) });
+    const r = await n.tratar(pedido, {
+      env: { SUPABASE_URL: 'http://127.0.0.1:' + PORTA, SUPABASE_ANON_KEY: 'falsa', SUPABASE_SERVICE_ROLE_KEY: SERVICE, ANTHROPIC_API_KEY: SEM_CHAVE_MONCO ? '' : 'falsa-chave-do-monco-000000' },
+      fetch, claude: claudeFalso
+    });
+    const texto = await r.text();
+    origemPedido = req.headers.origin || null;
+    res.writeHead(r.status, Object.assign({ 'Content-Type': 'application/json' }, cors()));
+    return res.end(texto);
+  }
 
   // ── RPC ──
   if (p === '/rest/v1/rpc/gravar_fatia') {
@@ -137,7 +189,7 @@ http.createServer(async (req, res) => {
     const pr = filtro(q, 'projecto'), conta = filtro(q, 'conta');
     if (req.method === 'PATCH') { const m = db.membros.find((x) => x.projecto === pr && x.conta === conta); if (m && ehDono(u, pr)) { m.acesso = corpo.acesso; return enviar(res, 200, [m]); } return enviar(res, 200, []); }
     if (req.method === 'DELETE') { const i = db.membros.findIndex((x) => x.projecto === pr && x.conta === conta && (ehDono(u, pr) || conta === u.id)); const r = i >= 0 ? db.membros.splice(i, 1) : []; return enviar(res, 200, r); }
-    return enviar(res, 200, seleccionar(db.membros.filter((x) => x.projecto === pr && ehMembro(u, pr)), q));
+    return enviar(res, 200, seleccionar(db.membros.filter((x) => x.projecto === pr && (!conta || x.conta === conta) && ehMembro(u, pr)), q));
   }
   if (tabela === 'perfis') {
     const m = /^in\.\((.*)\)$/.exec(q.get('conta') || '');

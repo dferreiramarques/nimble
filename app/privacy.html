@@ -27,7 +27,7 @@
       <li><strong>Conta:</strong> o teu e-mail (só contas <code>@monco.io</code>) e, se quiseres, um nome (até 80 caracteres). Servem para entrares e para a equipa ver quem é quem.</li>
       <li><strong>Projetos:</strong> o nome, quem o criou e quando, quem são os membros, o nível de acesso de cada um (dono, editor ou leitor) e a que apps tem acesso.</li>
       <li><strong>Conteúdo dos projetos:</strong> o que escreves na Casca (canvas, equipa) e nas apps ligadas (por exemplo, as hipóteses e decisões do Veredicto). Fica guardado por app, com as versões anteriores, para poderes recuperar alterações.</li>
-      <li><strong>Chave de IA (opcional):</strong> se vieres a usar funcionalidades de IA com a tua própria chave, ela fica cifrada num cofre da base de dados e só é usada para esses pedidos.</li>
+      <li><strong>Extracção por IA (opcional):</strong> quando carregas em «Extrair com IA», o nome, a tagline e o elevator pitch do projeto são enviados à Anthropic (Claude) para propor a canvas. Nada é gravado sem aceitares. Se guardares a tua própria chave de IA, ela fica cifrada num cofre da base de dados e só é usada para esses pedidos.</li>
       <li><strong>Dados técnicos:</strong> endereço IP e registos de pedidos, mantidos pelos serviços que usamos (abaixo), para segurança e funcionamento.</li>
     </ul>
 
@@ -41,6 +41,7 @@
     <ul>
       <li><strong>Supabase:</strong> base de dados e autenticação, numa região da União Europeia (Irlanda).</li>
       <li><strong>Railway:</strong> alojamento das aplicações; mantém registos de pedidos.</li>
+      <li><strong>Anthropic:</strong> o modelo de IA (Claude) que lê o pitch quando pedes a extracção; só recebe o texto do pitch, não a tua conta.</li>
     </ul>
     <p>Estes fornecedores tratam os dados por nossa conta. Podem ser empresas sediadas fora da UE; nesse caso, as transferências estão cobertas pelas salvaguardas previstas no RGPD, como as cláusulas contratuais-tipo.</p>
 
